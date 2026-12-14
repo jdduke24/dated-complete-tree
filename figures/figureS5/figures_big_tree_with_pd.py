@@ -27,6 +27,9 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import os
+os.chdir('/Users/Jonathan/Library/CloudStorage/Dropbox/Imperial/Tree_of_Life/Open_Tree/python/mee-clean/dated-complete-tree')
+
 
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -329,6 +332,27 @@ def plot_tree(tree, cmap, ax=None, figsize=(10, 8), align_labels=True):
                                     zorder=100000)
 
             ax.add_patch(circ)
+
+    x, y = 2800, 2
+    x = np.log10(x)
+
+    # circle calibration nodes
+    circ_x_size = 0.02
+    circ_y_size = circ_x_size*50
+
+    circ = patches.Ellipse((x,y),
+                            circ_x_size*pd_conversion,
+                            circ_y_size*pd_conversion,
+                            fill=False,
+                            rasterized=True,
+                            linewidth=0.6,
+                            edgecolor="dimgrey",
+                            facecolor=None,
+                            zorder=100000)
+
+    ax.add_patch(circ)
+
+    ax.text(x*1.0045, y-0.05, "Node with calibration date", fontsize="xx-small", fontfamily="Arial", verticalalignment="center")
 
     # draw important internal node labels
     for node in tree.traverse():
