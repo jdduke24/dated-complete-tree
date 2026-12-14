@@ -55,7 +55,7 @@ phylogeny_nodes, taxa = tree_loading.load_metadata()
 # Create ete4 tree structure for entire Open Tree of Life, with my annotations
 whole_tre_unmodified = tree_loading.build_and_annotate_tree(phylogeny_nodes, taxa)
 
-tree_pruning.remove_based_on_props(whole_tre_unmodified, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid"])
+tree_pruning.remove_based_on_props(whole_tre_unmodified, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid", "environmental"])
 
 tree_pruning.strip_birds(whole_tre_unmodified)
 tree_pruning.strip_turtles(whole_tre_unmodified)
@@ -167,7 +167,6 @@ for crown in trees_to_write:
             fout.write("%s\t%f\n" % (node.name, node.props["date"]))
     fout.close()
 
-
     clade_tre.write("phylocom_tests/%s.phylo" % crown,
                     parser=1,
                     format_root_node=True)
@@ -175,43 +174,50 @@ for crown in trees_to_write:
 
 #####################
 
-# To be run separately in IPython: read in a Newick file called 'phylo' and a text file called 'ages' - as used
+# TRead in a Newick file called 'phylo' and a text file called 'ages' - as used
 # by Phylocom - and write same output as Phylocom, for fair comparison
+import ete4
 
-# use IPython timeit function
-%%timeit -n1 -r2
+def run_date_interpolation(tree_filename):
+    # read 'phylo' Newick
+    with open("phylocom_tests/%s.phylo" % tree_filename,"r") as f:
+        clade_tre = ete4.Tree(f.read(), parser=1)
 
-# read 'phylo' Newick file
-clade_tre = ete4.Tree(open("phylocom_tests/phylo","r").read(), parser=1)
+    # read 'ages' text file
+    with open("phylocom_tests/%s.ages" % tree_filename, 'r') as f:
+        dates = {k: float(v) for line in f for k, _, v in (line.partition("\t"),)}
 
-# read 'ages' text file
-dates = {}
-with open("phylocom_tests/ages", 'r') as fin:
-    for line in fin:
-        bits = line.split('\t')
-        dates[bits[0]] = float(bits[1])
+    # apply dates to nodes in tree
+    for node in clade_tre.traverse(strategy="preorder"):
+        if node.name in dates:
+            node.add_prop("date", dates[node.name])
+        elif node.is_leaf:
+            node.add_prop("date", 0.)
+        else:
+            node.add_prop("date", None)
+        node.add_prop("imputed_date", False)
+        node.add_prop("imputation_type", 0)
 
-# apply dates to nodes in tree
-for node in clade_tre.traverse(strategy="preorder"):
-    if node.name in dates:
-        node.add_prop("date", dates[node.name])
-    elif node.is_leaf:
-        node.add_prop("date", 0.)
-    else:
-        node.add_prop("date", None)
-    node.add_prop("imputed_date", False)
-    node.add_prop("imputation_type", 0)
+    # use Phylocom's date consistency fixing for fair comparison
+    tree_dating.remove_inconsistent_dates(clade_tre)
 
-# either use Phylocom's date consistency fixing
-tree_dating.remove_inconsistent_dates(clade_tre)
+    # interpolate with EQS-L
+    tree_dating.date_labelling(clade_tre)
+    tree_dating.impute_missing_dates(clade_tre, l=1)
 
-# or, use our new date consistency fixing
-# tree_dating.dq_date_removal(clade_tre)
+    tree_dating.compute_branch_lengths(clade_tre)
 
-# interpolate with EQS-L
-tree_dating.date_labelling(clade_tre)
-tree_dating.impute_missing_dates(clade_tre, l=1)
+    # write tree out for fair comparison
+    clade_tre.write("phylocom_tests/my_dated_tree.phylo", parser=1, format_root_node=True)
 
-tree_dating.compute_branch_lengths(clade_tre)
+import timeit
 
-clade_tre.write("phylocom_tests/my_dated_tree.phylo", parser=1)
+results = {}
+
+for tree in trees_to_write[:2]:
+    runtimes = timeit.repeat(stmt=lambda: run_date_interpolation(tree), repeat=3, number=1)
+    results[tree] = runtimes
+
+
+for param, times in results.items():
+  print(f"{param}: {[round(t, 4) for t in times]} seconds")
