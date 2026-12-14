@@ -28,6 +28,9 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
+import os
+os.chdir('/Users/Jonathan/Library/CloudStorage/Dropbox/Imperial/Tree_of_Life/Open_Tree/python/mee-clean/dated-complete-tree')
+
 import matplotlib.pyplot as plt
 
 clades = ['cellularorganisms_ott93302',
@@ -146,7 +149,7 @@ for i in range(1,len(indents)):
 ############
 # Data for topological variation
 
-fin = open("figures/figure9/dated_tree_topo_pd_for_clades.txt", 'r')
+fin = open("figures/figureS3/dated_tree_topo_pd_for_clades.txt", 'r')
 
 phyla_pd_med = []
 phyla_pd_low = []
@@ -199,7 +202,7 @@ phyla_pd_upp.reverse()
 ############
 # Data for date variation
 
-fin = open("figures/figure9/dated_tree_date_pd_for_clades.txt", 'r')
+fin = open("figures/figureS3/dated_tree_date_pd_for_clades.txt", 'r')
 
 dates_phyla_pd_med = []
 dates_phyla_pd_low = []
@@ -250,7 +253,7 @@ dates_phyla_pd_upp.reverse()
 
 ############
 # Data for median pds
-fin = open("figures/figure9/dated_tree_both_pd_for_clades.txt", 'r')
+fin = open("figures/figureS3/dated_tree_both_pd_for_clades.txt", 'r')
 
 both_phyla_pd_med = []
 both_phyla_pd_low = []
@@ -372,17 +375,17 @@ for i in range(len(names)-1):
 i = len(names)-1
 ax0.text(col_x[0],i+0.65,"Clade", horizontalalignment="left", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
 ax0.text(col_x[1]+0.03,i+0.65,"Median PD (Byr)", horizontalalignment="right", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
-ax0.text(col_x[2],i+0.65,"95% CI", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
+ax0.text(col_x[2],i+0.65,"95% interval", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
 
 ax0.text(col_x[1]+(col_x[2]-col_x[1])/4,i+1.65,"A: Variation from topology", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
 
 ax0.text(col_x[3]+0.03,i+0.65,"Median PD (Byr)", horizontalalignment="right", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
-ax0.text(col_x[4],i+0.65,"95% CI", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
+ax0.text(col_x[4],i+0.65,"95% interval", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
 
 ax0.text(col_x[3]+(col_x[4]-col_x[3])/4,i+1.65,"B: Variation from date sources", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
 
 ax0.text(col_x[5]+0.03,i+0.65,"Median PD (Byr)", horizontalalignment="right", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
-ax0.text(col_x[6],i+0.65,"95% CI", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
+ax0.text(col_x[6],i+0.65,"95% interval", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
 
 ax0.text(col_x[5]+(col_x[6]-col_x[5])/4,i+1.65,"C: Variation from both", horizontalalignment="center", verticalalignment="bottom", family=["Arial"], weight="bold", fontsize="x-small")
 
@@ -403,5 +406,5 @@ ax0.set_ylim(0,len(names)+1.5)
 ax0.set_frame_on(False)
 
 fig.tight_layout()
-fig.savefig("figures/figure9/pd_table_tight.pdf")
-fig.savefig("figures/figure9/pd_table_tight.tif", dpi=300)
+fig.savefig("figures/figureS3/pd_table_tight_new.pdf")
+fig.savefig("figures/figureS3/pd_table_tight_new.tif", dpi=300)
