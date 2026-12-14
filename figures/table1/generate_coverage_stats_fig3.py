@@ -28,6 +28,9 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
+import os
+os.chdir('/Users/Jonathan/Library/CloudStorage/Dropbox/Imperial/Tree_of_Life/Open_Tree/python/mee-clean/dated-complete-tree')
+
 import sys
 import numpy as np
 
@@ -54,7 +57,7 @@ phylogeny_nodes, taxa = tree_loading.load_metadata()
 # Create ete4 tree structure for entire Open Tree of Life, with my annotations
 whole_tre_unmodified = tree_loading.build_and_annotate_tree(phylogeny_nodes, taxa)
 
-tree_pruning.remove_based_on_props(whole_tre_unmodified, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid"])
+tree_pruning.remove_based_on_props(whole_tre_unmodified, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid", "environmental"])
 
 tree_pruning.strip_birds(whole_tre_unmodified)
 tree_pruning.strip_turtles(whole_tre_unmodified)
@@ -215,17 +218,16 @@ def date_stats(parent, stats):
 stats = {}
 date_stats(whole_tre, stats)
 
-fout = open("figures/figure3/date_stats.csv", "wt")
-fout.write("Clade,Species richness,Dated nodes,Date coverage,Date source trees,Phylogenetic coverage\n")
-for clade in clades:
-    parts = clade.split('_')
-    if parts[0] == "cellular":
-        name = "All Life"
-    else:
-        name = parts[0]
+with open("figures/figure3/date_stats.csv", "wt") as fout:
+    fout.write("Clade,Species richness,Dated nodes,Date coverage,Date source trees,Phylogenetic coverage\n")
+    for clade in clades:
+        parts = clade.split('_')
+        if parts[0] == "cellular":
+            name = "All Life"
+        else:
+            name = parts[0]
 
-    # spaces = 36 - tx_levels[stats[clade][0]]
-    # fout.write(' ' * spaces)
+        # spaces = 36 - tx_levels[stats[clade][0]]
+        # fout.write(' ' * spaces)
 
-    fout.write(f'{name},"{stats[clade][3]:,}","{stats[clade][1]:,}",{100*stats[clade][2]:.1f}%,"{stats[clade][5]:,}",{100*stats[clade][4]:.1f}%\n')
-fout.close()
+        fout.write(f'{name},"{stats[clade][3]:,}","{stats[clade][1]:,}",{100*stats[clade][2]:.1f}%,"{stats[clade][5]:,}",{100*stats[clade][4]:.1f}%\n')
