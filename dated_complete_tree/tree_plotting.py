@@ -305,7 +305,7 @@ def plot_figure_polytomies(input_tre, filename, name_mrcas=True, info_colors=Tru
     tre.render(filename, tree_style=ts, units="in", w=6, dpi=300)
 
 
-def plot_dates(input_tre, filename, show_ranks=False, show_dates=True, show_nodes=True, title=None):
+def plot_dates(input_tre, filename, show_ranks=False, show_dates=True, show_sources=False, show_nodes=True, title=None):
     tre = input_tre.copy()
 
     # look for inconsistent dating, ie where a node has a later date than one of its ancestors
@@ -326,7 +326,10 @@ def plot_dates(input_tre, filename, show_ranks=False, show_dates=True, show_node
                 node.set_style(nstyle)
             else:
                 if node.props["imputed_date"]:
-                    nstyle["fgcolor"] = "orange"
+                    if node.props["imputation_type"] == 6:
+                        nstyle["fgcolor"] = "green"
+                    else:
+                        nstyle["fgcolor"] = "orange"
                     nstyle["size"] = 25
                     node.set_style(nstyle)
                 else:
@@ -386,11 +389,17 @@ def plot_dates(input_tre, filename, show_ranks=False, show_dates=True, show_node
                 else:
                     if node.props["date"] == 0:
                         # node.add_face(ete4.treeview.TextFace("tip"), column=0, position="branch-top")
-                        node.add_face(ete4.treeview.TextFace(node.name), column=0, position="branch-top")
+                        node.add_face(ete4.treeview.TextFace(node.name), column=0, position="branch-right")
                     else:
                         node.add_face(ete4.treeview.TextFace("%.2f " % (node.props["date"])), column=0, position="branch-top")
 
-                if show_ranks:
+                if show_ranks and show_sources and "date_sourceids" in node.props:
+                    sources_str = ""
+                    for source in node.props["date_sourceids"]:
+                        sources_str += "%s: %.1f\n" % (source, node.props["date_sourceids"][source])
+                    sources_str = sources_str[:-1]
+                    node.add_face(ete4.treeview.TextFace("%s, %s\n%s" % (node.name, node.props["tx_level"], sources_str), fgcolor="black"), column=0, position="branch-bottom")
+                elif show_ranks:
                     node.add_face(ete4.treeview.TextFace("%s, %s" % (node.name, node.props["tx_level"]), fgcolor="black"), column=0, position="branch-bottom")
             else:
                 node.add_face(ete4.treeview.TextFace(" ", fgcolor="black"), column=0, position="branch-top")
@@ -687,15 +696,13 @@ def plot_dated_tree(input_tre, filename=None, vs=2, leaves_to_highlight=[], true
             hl.append(name_parts[0] + " " + name_parts[1])
 
 
-    # look for inconsistent dating, ie where a node has a later date than one of its ancestors
-    # mrad = most recent ancestor date of the current node - if the current node is longer ago than this, that's bad
     def add_node_styles(node):
         nstyle = ete4.treeview.NodeStyle()
         nstyle["vt_line_width"] = 1
         nstyle["hz_line_width"] = 1
         nstyle["vt_line_color"] = "gray"
         nstyle["hz_line_color"] = "gray"
-        nstyle["size"] = 1
+        nstyle["size"] = 4
         node.set_style(nstyle)
 
         for child in node.children:
@@ -704,9 +711,38 @@ def plot_dated_tree(input_tre, filename=None, vs=2, leaves_to_highlight=[], true
     add_node_styles(tre)
 
     for node in tre.traverse(strategy='preorder'):
-        if node.props["date"] is not None and node.props["date"] > 0:
-            node.add_face(ete4.treeview.TextFace("%.2f" % (node.props["date"]), fgcolor="firebrick", fsize=8), column=0, position="float")
-            node.add_face(ete4.treeview.TextFace("" % (node.props["date"]), fgcolor="firebrick"), column=0, position="float")
+        if node.props["date"] is not None:
+            if node.props["date"] > 0:
+                node.add_face(ete4.treeview.TextFace("%.2f" % (node.props["date"]), fgcolor="firebrick", fsize=8), column=0, position="float")
+                node.add_face(ete4.treeview.TextFace("" % (node.props["date"]), fgcolor="firebrick"), column=0, position="float")
+
+                if not node.props["imputed_date"]:
+                    nstyle = ete4.treeview.NodeStyle()
+                    nstyle["vt_line_width"] = 1
+                    nstyle["hz_line_width"] = 1
+                    nstyle["vt_line_color"] = "gray"
+                    nstyle["hz_line_color"] = "gray"
+                    nstyle["size"] = 4
+                    nstyle["fgcolor"] = "firebrick"
+                    node.set_style(nstyle)
+                elif node.props["imputation_type"] > 0:
+                    nstyle = ete4.treeview.NodeStyle()
+                    nstyle["vt_line_width"] = 1
+                    nstyle["hz_line_width"] = 1
+                    nstyle["vt_line_color"] = "gray"
+                    nstyle["hz_line_color"] = "gray"
+                    nstyle["size"] = 4
+                    nstyle["fgcolor"] = "darkorange"
+                    node.set_style(nstyle)
+            else:
+                nstyle = ete4.treeview.NodeStyle()
+                nstyle["vt_line_width"] = 1
+                nstyle["hz_line_width"] = 1
+                nstyle["vt_line_color"] = "gray"
+                nstyle["hz_line_color"] = "gray"
+                nstyle["size"] = 4
+                nstyle["fgcolor"] = "firebrick"
+                node.set_style(nstyle)
 
         if node.is_leaf:
             node.add_face(ete4.treeview.TextFace(" "+node.name, fsize=9), column=0, position="branch-right")
@@ -756,7 +792,7 @@ def plot_dated_tree(input_tre, filename=None, vs=2, leaves_to_highlight=[], true
             path += 1
             nd = nd.up
 
-        leaf.dist += (most_nodes-path) * 1/scale
+        leaf.dist += (most_nodes-path) * 4/scale
         leaf.dist += (most_nodes-path) * 1/scale
 
     ts = ete4.treeview.TreeStyle()

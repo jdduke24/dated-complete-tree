@@ -51,7 +51,7 @@ def remove_based_on_props(tre, props_list):
                 nodes_to_remove.add(node)
 
     for node in nodes_to_remove:
-        logger.info("Deleting extinct or unwanted node %s and tree below it." % node.name)
+        logger.debug("Deleting extinct or unwanted node %s and tree below it." % node.name)
         remove_tree_below(node)
         remove_node_and_parents(node, False)
 
