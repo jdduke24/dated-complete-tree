@@ -77,6 +77,7 @@ test_tre.props["date"] = 5.19
 test_tre.children[0].children[1].props["date"] = None
 test_tre.children[1].children[1].props["date"] = None
 test_tre.children[1].children[0].children[0].children[0].children[2].detach()
+test_tre.children[1].children[0].children[0].children[2].detach()
 
 A = test_tre.children[0].children[0].children[0].children[0].children[0].children[0].children[0]
 A.detach()
