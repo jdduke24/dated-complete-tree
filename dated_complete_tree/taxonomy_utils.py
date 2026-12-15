@@ -84,78 +84,85 @@ ottid = r"(ott[0-9]+)"
 # 0. standard name with x to indicate hybrid: x_Genus_species_ott1234.
 name_regex.append("^x_(" + normal_name + "+)_(" + normal_name + "+)_" + ottid + "$")
 
-# 1. uncultured with sp. at end: uncultured_BL#AH_sp._ott1234. Use whole name as species; whole name without sp. as genus.
+# 1. hybrid
+name_regex.append("^(" + normal_name + "+)_x_(" + normal_name + "+)_" + ottid + "$")
+
+# 2. hybrid
+name_regex.append("^(" + normal_name + "+)_×[_]?(" + normal_name + "+)_" + ottid + "$")
+
+# 3. uncultured with sp. at end: uncultured_BL#AH_sp._ott1234. Use whole name as species; whole name without sp. as genus.
 name_regex.append("^[Uu]ncultured_(?:Candidatus_)?(" + anything + r"+)_(sp\.)_" + ottid + "$")
 
-# 2. uncultured without sp. at end: uncultured_BL#AH_ott1234. Use whole name as both species and genus.
+# 4. uncultured without sp. at end: uncultured_BL#AH_ott1234. Use whole name as both species and genus.
 name_regex.append("^[Uu]ncultured_(" + anything + "+)_" + ottid + "$")
 
-# 3. unidentified: unidentified_BL#AH_ott1234. Use whole name as both species and genus.
+# 5. unidentified: unidentified_BL#AH_ott1234. Use whole name as both species and genus.
 name_regex.append("^[Uu]nidentified_(" + anything + "+)_" + ottid + "$")
 
-# 4. standard name with Candidatus: Candidatus_Genus_species_ott1234. Use genus name and species name as given.
+# 6. standard name with Candidatus: Candidatus_Genus_species_ott1234. Use genus name and species name as given.
 name_regex.append("^[Cc]andidatus_(" + normal_name + "+)_(" + normal_name + "+)_" + ottid + "$")
 
-# 5. weird name with Candidatus: Candidatus_BLAH#AS_121_ott1234. Use whole name as both species and genus.
+# 7. weird name with Candidatus: Candidatus_BLAH#AS_121_ott1234. Use whole name as both species and genus.
 name_regex.append("^[Cc]andidatus_(" + anything + "+)_" + ottid + "$")
 
-# 6. anything with cf., sp., aff., nr. at start of name. Use normal name part as genus, whole name without cf as species.
+# 8. anything with cf., sp., aff., nr. at start of name. Use normal name part as genus, whole name without cf as species.
 name_regex.append(r"^(cf\.|sp\.|aff\.|nr\.)_(" + normal_name + "+)_(" + anything + "+)_" + ottid + "$")
 
-# 7. any other name that starts with lower case: use whole name as genus and species ("do no harm")
+# 9. any other name that starts with lower case: use whole name as genus and species ("do no harm")
 name_regex.append("^([a-z].*)_" + ottid + "$")
 
-# 8. genus only with sp. at end: Genus_sp._ott1234. Use whole name as species; whole name without sp. as genus.
+# 10. genus only with sp. at end: Genus_sp._ott1234. Use whole name as species; whole name without sp. as genus.
 name_regex.append("^(" + normal_name + r"+)_(sp\.)_" + ottid + "$")
 
-# 9. standard name: Genus_species_ott1234. Use genus name and species name as given.
+# 11. standard name: Genus_species_ott1234. Use genus name and species name as given.
 name_regex.append("^(" + normal_name + "+)_(" + normal_name + "+)_" + ottid + "$")
 
-# 10. with subspecies: Genus_species_subspecies_ott1234. Use genus name and species name as given.
+# 12. with subspecies: Genus_species_subspecies_ott1234. Use genus name and species name as given.
 name_regex.append("^(" + normal_name + "+)_(" + normal_name + "+)_(" + normal_name + "+)_" + ottid + "$")
 
-# 11. with variety/forma/subsp: Genus_species_var._subspecies_ott1234. Use genus name and species name as given.
+# 13. with variety/forma/subsp: Genus_species_var._subspecies_ott1234. Use genus name and species name as given.
 name_regex.append("^(" + normal_name + "+)_(" + normal_name + r"+)_(var\.|f\.|subsp\.)+_(" + anything + "+)_" + ottid + "$")
 
-# 12. genus only: Genus_ott1234. Use genus name as both species and genus
+# 14. genus only: Genus_ott1234. Use genus name as both species and genus
 name_regex.append("^(" + normal_name + "+)_" + ottid + "$")
 
-# 13. anything with cf., sp., aff., nr. in name. Use whole name as species; whole name without sp. and any subsequent stuff as genus.
+# 15. anything with cf., sp., aff., nr. in name. Use whole name as species; whole name without sp. and any subsequent stuff as genus.
 name_regex.append("^(" + anything + r"+)_(cf\.|sp\.|aff\.|nr\.|sect\.|subsect\.|subgen\.|ser\.|trib\.|str\.)(" + anything + "+)_" + ottid + "$")
 
-# 14. with some non-basic-subspecies text: Genus_species_2VRR_BL#AH_ott1234
+# 16. with some non-basic-subspecies text: Genus_species_2VRR_BL#AH_ott1234
 name_regex.append("^(" + normal_name + "+)_(" + normal_name + "+)_(" + anything + "+)_" + ottid + "$")
 
-# 15. with some non-basic-species text: Genus_2VRR_BL#AH_ott1234
+# 17. with some non-basic-species text: Genus_2VRR_BL#AH_ott1234
 name_regex.append("^(" + normal_name + "+)_(" + anything + "+)_" + ottid + "$")
 
-# 16. with some non-basic-Genus text: BL#AH_ott1234
+# 18. with some non-basic-Genus text: BL#AH_ott1234
 name_regex.append("^(" + anything + "+)_" + ottid + "$")
 
-standard_name = set([1,4,8,9,10,11,14,15])
 
-single_name = set([2,3,5,7,12,16])
 
-cf_name = set([13])
+hybrid = set([0, 1, 2])
 
-initial_cf_name = set([6])
+standard_name = set([3,6,10,11,12,13,16,17])
+
+single_name = set([4,5,7,9,14,18])
+
+cf_name = set([15])
+
+initial_cf_name = set([8])
 
 def get_genus_and_species(name):
     """Take a node name for a species (or species subgroup or group) from the Open Tree of Life, and
-    return a tuple with our best guess for the genus name and species name.
+    return a tuple with our best guess for the genus name and species name. If the name suggests this
+    is a hybrid species, mark it for removal.
     """
 
     for i, regex in enumerate(name_regex):
         m = re.search(name_regex[i], name)
         if m:
-            if i == 0:
+            if i in hybrid:
                 genus = "hybrid"
                 species = "hybrid"
                 break
-            # elif i == 0: # include extinct
-            #     genus = m.group(1)
-            #     species = m.group(1) + " " + m.group(2)
-            #     break
             elif i in standard_name:
                 genus = m.group(1)
                 species = m.group(1) + " " + m.group(2)
