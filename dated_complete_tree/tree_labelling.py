@@ -217,11 +217,14 @@ def populate_genus_dict(parent, genus_dict, nmp_genus_dict, genus_root, kingdom=
         # set up lists for collecting info about this genus/species
         if tx_levels[child.props["tx_level"]] == tx_levels["genus"] and child.props["ph_tx"] == "PH":
             # dict for step 1
+            logger.debug("Added %s as key into genus_dict." % child.name)
             genus_dict[child] = [[],[child]]
 
         elif tx_levels[child.props["tx_level"]] == tx_levels["species"] and "%s/%s" % (kingdom, child.props["genus_name"]) not in nmp_genus_dict:
             # dict for step 2
-            nmp_genus_dict["%s/%s" % (kingdom, child.props["genus_name"])] = [[],[]]
+            nmp_name = "%s/%s" % (kingdom, child.props["genus_name"])
+            logger.debug("Added %s to nmp_genus_dict under key name %s." % (child.props["genus_name"], nmp_name))
+            nmp_genus_dict[nmp_name] = [[],[]]
 
 
         if child.props["ph_tx"] == "TX":
@@ -241,6 +244,7 @@ def populate_genus_dict(parent, genus_dict, nmp_genus_dict, genus_root, kingdom=
                     #  -- need to collect up to be moved into a non-monophyletic group,
                     #     but if it is attached directly to some subgenus or species group, leave it where it is
                     if tx_levels[parent.props["tx_level"]] <= tx_levels["species"] or tx_levels[parent.props["tx_level"]] >= tx_levels["genus"]:
+                        logger.debug("Added %s to nmp_genus_dict[%s]." % (child.name, ("%s/%s" % (kingdom, child.props["genus_name"]))))
                         nmp_genus_dict["%s/%s" % (kingdom, child.props["genus_name"])][0].append(child)
                         child.props["info"] = "NMP FIX %s/%s" % (kingdom, child.props["genus_name"])
             elif tx_levels[child.props["tx_level"]] != tx_levels["genus"]:
@@ -427,6 +431,8 @@ def populate_tofix_bkb(parent, tofix_dict, current_roots, root_call=True):
                         # for the purpose of backbone-building only, treat an OTH FIX node of "no rank" like "genus",
                         # i.e. an OTH FIX node of no rank cannot be put below a genus
                         used_rank = "genus"
+                    elif tx_levels[rank] == tx_levels["species"]:
+                        used_rank = "species"
                     else:
                         used_rank = rank
                     bkb_type = oth_backbone_type(child, parent, used_rank)
