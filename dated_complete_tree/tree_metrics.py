@@ -72,13 +72,14 @@ def compute_ed_scores(parent, scores_dict=None, running_sum=None, root=True):
                     parent.props["phylum"],
                     parent.props["clas"],
                     parent.props["order"],
-                    parent.props["family"])] = running_sum
+                    parent.props["family"],
+                    parent.props["ph_tx"])] = running_sum
     else:
         for child in parent.children:
             compute_ed_scores(child, scores_dict, running_sum, False)
 
 
-def append_ed_scores(dated_tre, existing_scores):
+def append_ed_scores(dated_tre, existing_scores, existing_rankings=None):
     """Compute ED scores for the dated_tre, and add the score for each species to
     the dictionary existing_scores. The dictionary is keyed on leaf names, e.g. for the
     Open Tree the keys will be of the form Genus_name_ott1234, and the values
@@ -90,7 +91,21 @@ def append_ed_scores(dated_tre, existing_scores):
         label_desc_leaves(dated_tre)
 
     new_scores = {}
-    compute_ed_scores(dated_tre, 0, new_scores, True)
+    compute_ed_scores(dated_tre, new_scores)
+
+    if existing_rankings is not None:
+        all_scores = []
+        for key in new_scores:
+            all_scores.append((new_scores[key], key))
+
+        all_scores.sort(reverse=True)
+
+        for i in range(len(all_scores)):
+            key = all_scores[i][1]
+            if key not in existing_rankings:
+                existing_rankings[key] = []
+
+            existing_rankings[key].append(i+1)
 
     for key in new_scores:
         if key not in existing_scores:
@@ -99,29 +114,65 @@ def append_ed_scores(dated_tre, existing_scores):
         existing_scores[key].append(new_scores[key])
 
 
-def write_ed_scores(filename, scores):
+def write_ed_scores(filename, scores, rankings=None):
     logger.info("Writing ED score distributions.")
-    fout = open(filename, "w")
-    fout.write("leaf_name\tdomain\tkingdom\tphylum\tclass\torder\tfamily\tmean\tmin\t2.5pct\t25pct\tmedian\t75pct\t97.5pct\tmax\tN\n")
-    for key in scores:
-        fout.write("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%d\n" % (key[0],
-                                                                                         key[1],
-                                                                                         key[2],
-                                                                                         key[3],
-                                                                                         key[4],
-                                                                                         key[5],
-                                                                                         key[6],
-                                                                                         np.mean(scores[key]),
-                                                                                         np.min(scores[key]),
-                                                                                         np.percentile(scores[key],2.5),
-                                                                                         np.percentile(scores[key],25),
-                                                                                         np.percentile(scores[key],50),
-                                                                                         np.percentile(scores[key],75),
-                                                                                         np.percentile(scores[key],97.5),
-                                                                                         np.max(scores[key]),
-                                                                                         len(scores[key])))
-    fout.close()
+    with open(filename, "w") as fout:
 
+        if rankings is None:
+            fout.write("leaf_name\tdomain\tkingdom\tphylum\tclass\torder\tfamily\tmean\tmin\t2.5pct\t5pct\t25pct\tmedian\t75pct\t95pct\t97.5pct\tmax\tN\tph_tx\n")
+            for key in scores:
+                fout.write("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%d\t%s\n" % (key[0],
+                                                                                                 key[1],
+                                                                                                 key[2],
+                                                                                                 key[3],
+                                                                                                 key[4],
+                                                                                                 key[5],
+                                                                                                 key[6],
+                                                                                                 np.mean(scores[key]),
+                                                                                                 np.min(scores[key]),
+                                                                                                 np.percentile(scores[key],2.5),
+                                                                                                 np.percentile(scores[key],5),
+                                                                                                 np.percentile(scores[key],25),
+                                                                                                 np.percentile(scores[key],50),
+                                                                                                 np.percentile(scores[key],75),
+                                                                                                 np.percentile(scores[key],95),
+                                                                                                 np.percentile(scores[key],97.5),
+                                                                                                 np.max(scores[key]),
+                                                                                                 len(scores[key]),
+                                                                                                 key[7]))
+
+        else:
+            fout.write("leaf_name\tdomain\tkingdom\tphylum\tclass\torder\tfamily\tmean\tmin\t2.5pct\t5pct\t25pct\tmedian\t75pct\t95pct\t97.5pct\tmax\tmean\tmin\t2.5pct\t5pct\t25pct\tmedian\t75pct\t95pct\t97.5pct\tmax\tN\tph_tx\n")
+            for key in scores:
+                fout.write("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%d\t%s\n" % (key[0],
+                                                                                                 key[1],
+                                                                                                 key[2],
+                                                                                                 key[3],
+                                                                                                 key[4],
+                                                                                                 key[5],
+                                                                                                 key[6],
+                                                                                                 np.mean(scores[key]),
+                                                                                                 np.min(scores[key]),
+                                                                                                 np.percentile(scores[key],2.5),
+                                                                                                 np.percentile(scores[key],5),
+                                                                                                 np.percentile(scores[key],25),
+                                                                                                 np.percentile(scores[key],50),
+                                                                                                 np.percentile(scores[key],75),
+                                                                                                 np.percentile(scores[key],95),
+                                                                                                 np.percentile(scores[key],97.5),
+                                                                                                 np.max(scores[key]),
+                                                                                                 np.mean(rankings[key]),
+                                                                                                 np.min(rankings[key]),
+                                                                                                 np.percentile(rankings[key],2.5),
+                                                                                                 np.percentile(rankings[key],5),
+                                                                                                 np.percentile(rankings[key],25),
+                                                                                                 np.percentile(rankings[key],50),
+                                                                                                 np.percentile(rankings[key],75),
+                                                                                                 np.percentile(rankings[key],95),
+                                                                                                 np.percentile(rankings[key],97.5),
+                                                                                                 np.max(rankings[key]),
+                                                                                                 len(scores[key]),
+                                                                                                 key[7]))
 
 def compute_pd(parent, root_call=True):
     """Compute total PD below each node. Assume the tree has branch lengths."""
