@@ -41,7 +41,7 @@ phylogeny_nodes, taxa = tree_loading.load_metadata()
 
 test_tre = tree_loading.build_and_annotate_tree(phylogeny_nodes,
                                                 taxa,
-                                                tree_filename="figures/figure5/small_dating_tree.tre")
+                                                tree_filename="figures/figure3/small_dating_tree.tre")
 
 
 test_tre_unmod = test_tre.copy()
@@ -129,8 +129,8 @@ random.seed(1)
 tree_dating.remove_inconsistent_dates(test_tre, test_tre.props["date"]+1)
 tree_dating.date_labelling(test_tre)
 
-tree_plotting.plot_dates_algo(test_tre, "figures/figure5/small_dating_tree_4c.svg", pinkblue=False, show_only_undated_paths=False, vs=0)
-tree_plotting.plot_dates_algo(test_tre, "figures/figure5/small_dating_tree_4c.tif", pinkblue=False, show_only_undated_paths=False, vs=0)
+tree_plotting.plot_dates_algo(test_tre, "figures/figure3/small_dating_tree_4c.svg", pinkblue=False, show_only_undated_paths=False, vs=0)
+tree_plotting.plot_dates_algo(test_tre, "figures/figure3/small_dating_tree_4c.tif", pinkblue=False, show_only_undated_paths=False, vs=0)
 
 tree_dating.impute_missing_dates(test_tre)
 
@@ -152,8 +152,8 @@ for node in test_tre.traverse():
         node.dist -= 1/scale
     node.props["adj"] = True
 
-tree_plotting.plot_dates_algo(test_tre, "figures/figure5/small_dating_tree_5c.svg", pinkblue=False, show_paths=False, vs=7)
-tree_plotting.plot_dates_algo(test_tre, "figures/figure5/small_dating_tree_5c.tif", pinkblue=False, show_paths=False, vs=7)
+tree_plotting.plot_dates_algo(test_tre, "figures/figure3/small_dating_tree_5c.svg", pinkblue=False, show_paths=False, vs=7)
+tree_plotting.plot_dates_algo(test_tre, "figures/figure3/small_dating_tree_5c.tif", pinkblue=False, show_paths=False, vs=7)
 
 tree_dating.compute_branch_lengths(test_tre)
 
@@ -178,5 +178,5 @@ for node in test_tre.traverse():
     node.props["adj"] = True
 
 
-tree_plotting.plot_dates_algo(test_tre, "figures/figure5/small_dating_tree_6c.svg", pinkblue=False, show_only_undated_paths=False, vs=0)
-tree_plotting.plot_dates_algo(test_tre, "figures/figure5/small_dating_tree_6c.tif", pinkblue=False, show_only_undated_paths=False, vs=0)
+tree_plotting.plot_dates_algo(test_tre, "figures/figure3/small_dating_tree_6c.svg", pinkblue=False, show_only_undated_paths=False, vs=0)
+tree_plotting.plot_dates_algo(test_tre, "figures/figure3/small_dating_tree_6c.tif", pinkblue=False, show_only_undated_paths=False, vs=0)
