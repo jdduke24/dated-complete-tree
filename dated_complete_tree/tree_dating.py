@@ -30,15 +30,23 @@
 
 import copy
 import numpy as np
+import math
 
 import logging
 logger = logging.getLogger(__name__)
 
 
 def assign_dates(tre, dates, sample_dates=False, rng=None, num_sources=False, use_youngest_dates=False, use_oldest_dates=False):
-    """Assign chronosynth dates to nodes in the tree.
-    If sample_dates=True, first create a dictionary of all date sources whoe keys are the sources and values their (random) priority ordering.
-    For each dated node, assign the date of the highest-priority source."""
+    """Assign chronosynth dates to nodes in the tree. Dates are rounded to 5 decimal places. By default, use the median
+    of available sources at a node.
+
+    If sample_dates=True, first create a dictionary of all date sources whose keys are the sources and
+    values their (random) priority ordering. For each dated node, assign the date of the highest-priority source.
+
+    If use_youngest/oldest_dates=True, always use the youngest/oldest available date for a node.
+
+    If num_sources=True, store a dictionary of sources and dates in the node property 'date_sourceids'.
+    """
 
     # remove any dates of 0.0
     zero_dates = []
@@ -51,6 +59,7 @@ def assign_dates(tre, dates, sample_dates=False, rng=None, num_sources=False, us
         del dates["node_ages"][ott_name][i]
         if len(dates["node_ages"][ott_name]) == 0:
             del dates["node_ages"][ott_name]
+
 
     # randomly prioritise all date sources
     if sample_dates:
@@ -66,7 +75,6 @@ def assign_dates(tre, dates, sample_dates=False, rng=None, num_sources=False, us
         for i, sourceid in enumerate(source_priorities):
             priority_dict[sourceid] = i
 
-    # date_sources = {}
 
     # assign dates to any node with at least one source
     for node in tre.traverse(strategy="preorder"):
@@ -81,9 +89,7 @@ def assign_dates(tre, dates, sample_dates=False, rng=None, num_sources=False, us
             ages = [float(source["age"]) for source in dates["node_ages"][ott_name]]
 
             if num_sources:
-                node.add_prop("date_sourceids", set([source["source_id"] for source in dates["node_ages"][ott_name]]))
-
-            # date_sources[node] = copy.copy(ages)
+                node.add_prop("date_sourceids", {source["source_id"]: source["age"] for source in dates["node_ages"][ott_name]})
 
             if sample_dates:
                 # sample dates based on source prioritisation
@@ -120,10 +126,10 @@ def assign_dates(tre, dates, sample_dates=False, rng=None, num_sources=False, us
 def assign_dates_from_file(tre, input_filename=None, delimiter='\t'):
     """Assign dates to named nodes in the given tree. The input file should be a tab or comma separated file
     with two columns, no headers, containing node names and their ages. By default, looks for a tab-separated file
-    identical to the 'ages' file used by BLADJ in Phylocom. If no age is given for leaf nodes, they are assigned
+    identical in form to the 'ages' file used by bladj in Phylocom. If no age is given for leaf nodes, they are assigned
     an age of 0."""
 
-    from dated_complete_tree.taxonomy_utils import open_config_csv
+    from dated_complete_tree.tree_fixing_utils import open_config_csv
     import csv
 
     ages = {}
@@ -149,7 +155,7 @@ def assign_dates_from_file(tre, input_filename=None, delimiter='\t'):
 def remove_inconsistent_dates(parent, mrad=None):
     """Recurse in preorder through the tree, removing the date info from any nodes that have dates older
     than a date found on an ancestor. (mrad = most recent ancestor date)
-    Implemented to ape BLADJ; prefer use of label_older_descendants followed by dq_date_removal.
+    Implemented to copy bladj; prefer use of dq_date_removal.
     """
 
     if mrad is None:
@@ -196,66 +202,66 @@ def strip_undated_nodes(tre):
     return stripped_tre
 
 
-def label_older_descendants(parent, root_call=True, root_date=None):
-    """Labels each node with a list of descendant nodes that have dates older than its own. Removes any
-    dates older than the root date."""
-
-    if root_call:
-        root_date = parent.props["date"]
-    else:
-        if parent.props["date"] and parent.props["date"] > root_date:
-            parent.props["date"] = None
-
-    descendants = []
-
-    for child in parent.children:
-        child_descendants = label_older_descendants(child, False, root_date)
-        descendants.extend(child_descendants)
-        # ignore node if is has no date (None) or a date of 0
-        if child.props["date"]:
-            descendants.append(child)
-
-    # store list of descendant nodes with an older date than this node
-    if parent.props["date"]:
-        parent.props["older_descendants"] = [
-            child for child in descendants if round(child.props["date"],6) >= round(parent.props["date"],6)
-        ]
-
-    return descendants
-
-
-def build_dq_dict(tre):
-    """Take a tree labelled by the label_older_descendants function and builds a dictionary. The keys
-    are the inconsistent nodes. The values are a list: [set of older descendants,
-                                                        set of younger ancestors,
-                                                        pointer to equivalent node in whole tree]
-    """
-
-    dq_dict = {}
-
-    for node in tre.traverse(strategy="preorder"):
-        if node == tre:
-            # ignore root node; we assume this is correct
-            continue
-
-        if node.props["date"] and len(node.props["older_descendants"]) > 0:
-            for desc_node in node.props["older_descendants"]:
-                if node.name not in dq_dict:
-                    dq_dict[node.name] = [set([]), set([]), node]
-                if desc_node.name not in dq_dict:
-                    dq_dict[desc_node.name] = [set([]), set([]), desc_node]
-
-                dq_dict[node.name][0].add(desc_node.name)
-                dq_dict[desc_node.name][1].add(node.name)
-
-    return dq_dict
-
-
 def dq_date_removal(tre):
     """Remove dates from nodes such that as few dates are removed as possible to create a consistent set of dates
     on the tree. The root date is always kept; any date older than the root is removed before the consistency
     checks begin.
     """
+
+    def label_older_descendants(parent, root_call=True, root_date=None):
+        """Labels each node with a list of descendant nodes that have dates older than its own. Removes any
+        dates older than the root date."""
+
+        if root_call:
+            root_date = parent.props["date"]
+        else:
+            if parent.props["date"] and parent.props["date"] > root_date:
+                parent.props["date"] = None
+
+        descendants = []
+
+        for child in parent.children:
+            child_descendants = label_older_descendants(child, False, root_date)
+            descendants.extend(child_descendants)
+            # ignore node if is has no date (None) or a date of 0
+            if child.props["date"]:
+                descendants.append(child)
+
+        # store list of descendant nodes with an older date than this node
+        if parent.props["date"]:
+            parent.props["older_descendants"] = [
+                child for child in descendants if round(child.props["date"],6) >= round(parent.props["date"],6)
+            ]
+
+        return descendants
+
+
+    def build_dq_dict(tre):
+        """Take a tree labelled by the label_older_descendants function and builds a dictionary. The keys
+        are the inconsistent nodes. The values are a list: [set of older descendants,
+                                                            set of younger ancestors,
+                                                            pointer to equivalent node in whole tree]
+        """
+
+        dq_dict = {}
+
+        for node in tre.traverse(strategy="preorder"):
+            if node == tre:
+                # ignore root node; we assume this is correct
+                continue
+
+            if node.props["date"] and len(node.props["older_descendants"]) > 0:
+                for desc_node in node.props["older_descendants"]:
+                    if node.name not in dq_dict:
+                        dq_dict[node.name] = [set([]), set([]), node]
+                    if desc_node.name not in dq_dict:
+                        dq_dict[desc_node.name] = [set([]), set([]), desc_node]
+
+                    dq_dict[node.name][0].add(desc_node.name)
+                    dq_dict[desc_node.name][1].add(node.name)
+
+        return dq_dict
+
 
     label_older_descendants(tre)
 
@@ -358,49 +364,148 @@ def date_labelling(parent):
     return oldest_path_long, oldest_path_short
 
 
+def label_eqsls_params(tre, max_size=20000):
+
+    x_pairs = [
+        0.,
+         .10,
+         .25,
+         .33,
+         .50,
+         .60,
+         .70,
+         .80,
+         .90,
+         .93,
+         .96,
+         .98,
+         .99,
+         .996,
+        1.,
+    ]
+
+    y_pairs = [
+        0.3,
+        0.35,
+        0.4,
+        0.5,
+        0.6,
+        0.75,
+        0.8,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+    ]
+
+    def find_clades(parent, max_size, clade_done=False):
+        if parent.props["num_leaves"] < max_size:
+            # below max size with dated crown
+            if not clade_done:
+                clade_done = True
+                if parent.props["child_tree_size"] == 0:
+                    parent.add_prop("eqsls_param", parent.up.props["eqsls_param"])
+                else:
+                    x_val = parent.props["num_dates"] / parent.props["child_tree_size"]
+                    parent.add_prop("eqsls_param", np.interp(x_val, x_pairs, y_pairs))
+            else:
+                parent.add_prop("eqsls_param", parent.up.props["eqsls_param"])
+        else:
+            x_val = parent.props["num_dates"] / parent.props["child_tree_size"]
+            parent.add_prop("eqsls_param", np.interp(x_val, x_pairs, y_pairs))
+
+        for child in parent.children:
+            find_clades(child, max_size, clade_done)
+
+    find_clades(tre, max_size)
+
+
+
 def impute_clade_birth_model(choices, dates, rng):
+    """Space out the dates in a clade according to a birth model, i.e. such that a lineage-through-time semilog plot
+    would show a straight line.
+    """
+
     # assumes a bifurcating tree
+    nodes = list(choices)
+    weights = [c.props["num_leaves"] - 1 for c in nodes]
+
+    w = np.zeros(sum(weights) + 1)
+    n = len(nodes)
+    w[:n] = weights
+
     i = 1
-    while len(choices) > 0:
-        probs = np.array([c.props["num_leaves"]-1 for c in choices])
-        probs = probs / np.sum(probs)
+    while n:
+        cs = np.cumsum(w[:n])
+        idx = int(np.searchsorted(cs, rng.random() * cs[-1], side="right"))
+        node = nodes[idx]
 
-        next_node_idx = rng.choice(range(len(choices)), p=probs)
-        next_node = choices[next_node_idx]
-
-        next_node.props["date"] = dates[i]
-        next_node.props["imputation_type"] = 4
-        next_node.props["imputed_date"] = True
-
-        choices.remove(next_node)
-
-        if not next_node.children[0].is_leaf:
-            choices.append(next_node.children[0])
-        if not next_node.children[1].is_leaf:
-            choices.append(next_node.children[1])
-
+        node.props["date"] = dates[i]
+        node.props["imputation_type"] = 4
+        node.props["imputed_date"] = True
         i += 1
 
+        n -= 1
+        nodes[idx] = nodes[n]
+        w[idx] = w[n]
+        nodes.pop()
 
-def impute_missing_dates(tre, l=1, m=0, use_logN_model=False, use_birth_model=False, rng=None, counts=[0,0]):
+        for child in node.children:
+            if not child.is_leaf:
+                nodes.append(child)
+                w[n] = child.props["num_leaves"] - 1
+                n += 1
+
+
+def impute_missing_dates(tre, l=1, m=0, use_fitted_alpha=False, use_logN_model=False, use_birth_model=False, rng=None):
     """Traverse the tree in preorder, giving each undated node a date spaced along the path between between
     its parent (which always has a date, since this is preorder traversal) and the oldest date found below
     it (as labelled by the date_labelling function). Assumes root node is dated.
 
-    When the oldest date beneath is a tie (usually because the oldest date is 0), the tie can be broken
-    by using the longest path or the shortest path. This function computes both versions, then interpolates
-    between the two solutions based on the parameter l:
+    When the oldest date beneath is a tie (usually because the oldest date is 0, i.e. an extant species), the tie can
+    be broken by using the longest path (EQS-L) or the shortest path (EQS-S). This function computes both versions,
+    then can interpolate between the two solutions based on the parameter l:
         date = l * date_from_longest_path + (1-l) * date_from_shortest_path
 
     In addition, interpolation along a path can use equal spacing (m=0), or spacing that biases dates older
     (m > 0) or younger (m < 0). Uses spacing along an exponential function, i.e. y = exp(m*x).
     Values of m between -2 and 2 are pretty sensible.
+
+    If use_fitted_alpha == True, the alpha (l) parameter will be ignored and instead the mix of EQS-L and EQS-S will
+    vary depending on level of date coverage in the clade below. The higher the date coverage, the closer to EQS-L.
+
+    The node property "imputation_type" will be 6 if the interpolation path is between two dated nodes with
+    dates > 0. If the path ends in a date of 0 (an extant species) then imputation_type will indicate:
+        1: EQS-L
+        2: EQS-S
+        3: LnN
+        4: BM
+        5: any combination of EQS-L and EQS-S, ie 0 < l < 1; parameter m may also vary
     """
+
+    mu_cache = {}
+    def mu_cumsum(npts):
+        """Compute the spacing for the m parameter, which allows dates to be spaced out in ways other than equal
+        spacing. The mu_cache will store the spacing for a path length of a given number of nodes, to save this being
+        recomputed every time. For example, if m=0 (equal spacing) and path length=4 then
+        mu_cache[4] = [0.25, 0.5, 0.75, 1.0]. If m=2 then mu_cache[4] = [0.071, 0.209, 0.477, 1.0].
+        """
+
+        arr = mu_cache.get(npts)
+        if arr is None:
+            w = np.exp(m * np.linspace(0, 1, npts))
+            arr = mu_cache[npts] = np.cumsum(w / w.sum())
+        return arr
+
 
     # label longest and shortest paths through tree
     date_labelling(tre)
 
-    if use_logN_model or use_birth_model:
+    if use_fitted_alpha or use_logN_model or use_birth_model:
         def label_pct_dates(parent):
             if parent.is_leaf:
                 results = [0,0,1]
@@ -423,85 +528,106 @@ def impute_missing_dates(tre, l=1, m=0, use_logN_model=False, use_birth_model=Fa
 
         label_pct_dates(tre)
 
+    if use_fitted_alpha:
+        label_eqsls_params(tre)
+
     for node in tre.traverse(strategy="preorder"):
+        props = node.props
+
         if node is tre:
-            node.props["imputed_date"] = False
+            props["imputed_date"] = False
             continue
 
-        if node.props["date"] is None:
-            if use_logN_model and node.props["oldest_path_long"][0] == 0:
-                counts[0] += 1
-                if node.props["num_leaves"] > 1 and node.up.props["num_leaves"] > 1 and node.up.props["num_leaves"] > node.props["num_leaves"]:
-                    node.props["date"] = node.up.props["date"] * np.log(node.props["num_leaves"])/np.log(node.up.props["num_leaves"])
-                else:
-                    # need backup option of standard BLADJ in case of o---o---o situation or where num_leaves is the same for
-                    # both parent and child
-                    node.props["date"] = node.up.props["date"] - (node.up.props["date"] - node.props["oldest_path_long"][0]) / (node.props["oldest_path_long"][1]+1)
-                node.props["imputation_type"] = 3
-            elif use_birth_model and node.props["oldest_path_long"][0] == 0:
-                # birth model, assuming that the leaves are infinitesimally close to the next speciation event
+        if props["date"] is not None:
+            continue
 
-                # one lineage to model or two?
-                if not node.up.children[0].is_leaf and node.up.children[0].props["oldest_path_long"][0] == 0 and not node.up.children[1].is_leaf and node.up.children[1].props["oldest_path_long"][0] == 0:
-                    lineages = 2
-                    leaves = node.up.props["num_leaves"]
-                    choices = [node.up.children[0], node.up.children[1]]
-                else:
-                    lineages = 1
-                    leaves = node.props["num_leaves"]
-                    choices = [node]
+        up = node.up
+        up_props = up.props
+        long_date, long_pathlength = props["oldest_path_long"]
 
-                crown_date = node.up.props["date"]
-                birth_rate = (np.log(lineages) - np.log(leaves+1)) / crown_date
-
-                # dates[0] will be crown date; we do not use this
-                dates = np.log(np.arange(lineages, leaves+1) / (leaves+1)) / birth_rate
-
-                impute_clade_birth_model(choices, dates, rng)
+        if use_logN_model and long_date == 0:
+            n, n_up = props["num_leaves"], up_props["num_leaves"]
+            if 1 < n < n_up:
+                props["date"] = up_props["date"] * math.log(n) / math.log(n_up)
             else:
-                if node.up.props["imputed_date"]:
-                    if node.up.props["oldest_path_long"][0] == node.props["oldest_path_long"][0] and node.up.props["oldest_path_long"][1] == node.props["oldest_path_long"][1]+1:
-                        node.props["date_above_long"] = node.up.props["date_above_long"]
-                        node.props["mu_spacing_long"] = node.up.props["mu_spacing_long"]
-                    else:
-                        node.props["date_above_long"] = node.up.props["date_long"]
-                        mu_spacing_long  = np.exp(m * np.linspace(0, 1, node.props["oldest_path_long"][1]+1))
-                        node.props["mu_spacing_long"]  = np.cumsum( mu_spacing_long  / np.sum(mu_spacing_long) )
+                # backup needed for unary paths to a leaf, because log(1)=0: use equal spacing
+                props["date"] = up_props["date"] - (up_props["date"] - long_date) / (long_pathlength + 1)
+            props["imputation_type"] = 3
 
-                    if node.up.props["oldest_path_short"][0] == node.props["oldest_path_short"][0] and node.up.props["oldest_path_short"][1] == node.props["oldest_path_short"][1]+1:
-                        node.props["date_above_short"] = node.up.props["date_above_short"]
-                        node.props["mu_spacing_short"] = node.up.props["mu_spacing_short"]
-                    else:
-                        node.props["date_above_short"] = node.up.props["date_short"]
-                        mu_spacing_short = np.exp(m * np.linspace(0, 1, node.props["oldest_path_short"][1]+1))
-                        node.props["mu_spacing_short"] = np.cumsum( mu_spacing_short / np.sum(mu_spacing_short) )
+        elif use_birth_model and long_date == 0:
+            # birth model, assuming that the leaves are infinitesimally close to the next speciation event
 
+            # one lineage to model or two? i.e. if one of the two paths below has dates in it and the other doesn't
+            kids = up.children
+            c0, c1 = kids[0], kids[1]
+            if (not c0.is_leaf and c0.props["oldest_path_long"][0] == 0 and not c1.is_leaf and c1.props["oldest_path_long"][0] == 0):
+                lineages, leaves, choices = 2, up_props["num_leaves"], [c0, c1]
+            else:
+                lineages, leaves, choices = 1, props["num_leaves"], [node]
+
+            birth_rate = (math.log(lineages) - math.log(leaves + 1)) / up_props["date"]
+
+            # dates[0] is the crown date; unused
+            dates = np.log(np.arange(lineages, leaves + 1) / (leaves + 1)) / birth_rate
+            impute_clade_birth_model(choices, dates, rng)
+
+        else:
+            short_date, short_pathlength = props["oldest_path_short"]
+
+            if up_props["imputed_date"]:
+                # this is a continuation of an undated path
+                up_long = up_props["oldest_path_long"]
+                if up_long[0] == long_date and up_long[1] == long_pathlength + 1:
+                    # this node is a continuation of the path from above
+                    props["date_above_long"] = up_props["date_above_long"]
+                    props["mu_spacing_long"] = up_props["mu_spacing_long"]
                 else:
-                    node.props["date_above_long"] = node.up.props["date"]
-                    node.props["date_above_short"] = node.up.props["date"]
+                    # this node is a new branch of a different length, so we should recompute the m spacing
+                    props["date_above_long"] = up_props["date_long"]
+                    props["mu_spacing_long"] = mu_cumsum(long_pathlength + 1)
 
-                    mu_spacing_long  = np.exp(m * np.linspace(0, 1, node.props["oldest_path_long"][1]+1))
-                    mu_spacing_short = np.exp(m * np.linspace(0, 1, node.props["oldest_path_short"][1]+1))
-
-                    node.props["mu_spacing_long"]  = np.cumsum( mu_spacing_long  / np.sum(mu_spacing_long) )
-                    node.props["mu_spacing_short"] = np.cumsum( mu_spacing_short / np.sum(mu_spacing_short) )
-
-                node.props["date_long"]  = node.props["date_above_long"] - (node.props["date_above_long"] - node.props["oldest_path_long"][0]) * node.props["mu_spacing_long"][-(node.props["oldest_path_long"][1]+1)]
-                node.props["date_short"] = node.props["date_above_short"] - (node.props["date_above_short"] - node.props["oldest_path_short"][0]) * node.props["mu_spacing_short"][-(node.props["oldest_path_short"][1]+1)]
-
-                counts[1] += 1
-                node.props["date"] = l*node.props["date_long"] + (1-l)*node.props["date_short"]
-
-                if l == 1 and m == 0 and node.props["oldest_path_long"][0] == 0:
-                    node.props["imputation_type"] = 1
-                elif l == 0 and m == 0 and node.props["oldest_path_long"][0] == 0:
-                    node.props["imputation_type"] = 2
-                elif node.props["oldest_path_long"][0] == 0:
-                    node.props["imputation_type"] = 5
+                up_short = up_props["oldest_path_short"]
+                if up_short[0] == short_date and up_short[1] == short_pathlength + 1:
+                    # this node is a continuation of the path from above
+                    props["date_above_short"] = up_props["date_above_short"]
+                    props["mu_spacing_short"] = up_props["mu_spacing_short"]
                 else:
-                    node.props["imputation_type"] = 6
+                    # this node is a new branch of a different length, so we should recompute the m spacing
+                    props["date_above_short"] = up_props["date_short"]
+                    props["mu_spacing_short"] = mu_cumsum(short_pathlength + 1)
+            else:
+                # this is a new path, ie the first node of an undated path with a calibration date directly above
+                props["date_above_long"] = props["date_above_short"] = up_props["date"]
+                props["mu_spacing_long"] = mu_cumsum(long_pathlength + 1)
+                props["mu_spacing_short"] = mu_cumsum(short_pathlength + 1)
 
-            node.props["imputed_date"] = True
+            d_above_l = props["date_above_long"]
+            d_above_s = props["date_above_short"]
+
+            date_long = d_above_l - (d_above_l - long_date) * props["mu_spacing_long"][-(long_pathlength + 1)]
+            date_short = d_above_s - (d_above_s - short_date) * props["mu_spacing_short"][-(short_pathlength + 1)]
+
+            props["date_long"] = date_long
+            props["date_short"] = date_short
+
+            a = props["eqsls_param"] if use_fitted_alpha else l
+            props["date"] = a * date_long + (1 - a) * date_short
+
+            if long_date == 0:
+                if not use_fitted_alpha and l == 1:
+                    # EQS-L
+                    props["imputation_type"] = 1
+                elif not use_fitted_alpha and l == 0:
+                    # EQS-S
+                    props["imputation_type"] = 2
+                else:
+                    # EQS-LS of some kind
+                    props["imputation_type"] = 5
+            else:
+                # between two calibration dates on internal nodes
+                props["imputation_type"] = 6
+
+        props["imputed_date"] = True
 
 
 def round_to_4sf(x):
