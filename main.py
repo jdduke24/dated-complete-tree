@@ -67,7 +67,7 @@ def generate_trees(args):
     # Create ete4 tree structure for entire Open Tree of Life, with my annotations
     whole_tre_unmodified = tree_loading.build_and_annotate_tree(phylogeny_nodes, taxa, tree_filename=args.supertree)
 
-    tree_pruning.remove_based_on_props(whole_tre_unmodified, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid"])
+    tree_pruning.remove_based_on_props(whole_tre_unmodified, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid", "environmental"])
 
     tree_pruning.strip_birds(whole_tre_unmodified)
     tree_pruning.strip_turtles(whole_tre_unmodified)
@@ -165,7 +165,7 @@ def generate_trees(args):
         if args.use_birth_model:
             tree_dating.impute_missing_dates(whole_tre, use_birth_model=True, rng=date_interpolation_rng)
         else:
-            tree_dating.impute_missing_dates(whole_tre, l=0.25)
+            tree_dating.impute_missing_dates(whole_tre, use_fitted_alpha=True)
 
         # All nodes now dated - set dists in ete and write out tree.
         tree_dating.compute_branch_lengths(whole_tre)
@@ -194,7 +194,7 @@ def generate_trees(args):
             if args.use_birth_model:
                 tree_dating.impute_missing_dates(whole_tre, use_birth_model=True, rng=date_interpolation_rng)
             else:
-                tree_dating.impute_missing_dates(whole_tre, l=0.25)
+                tree_dating.impute_missing_dates(whole_tre, use_fitted_alpha=True)
 
             # All nodes now dated - set dists in ete and write out tree.
             tree_dating.compute_branch_lengths(whole_tre)
