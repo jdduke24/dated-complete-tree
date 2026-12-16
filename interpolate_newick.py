@@ -46,7 +46,7 @@ def interpolate_newick(args):
         tree_dating.dq_date_removal(tre)
 
     if args.algo == "EQS-L":
-        tree_dating.impute_missing_dates(tre)
+        tree_dating.impute_missing_dates(tre, l=1)
     elif args.algo == "EQS-S":
         tree_dating.impute_missing_dates(tre, l=0)
     elif args.algo == "LnN":
@@ -56,7 +56,7 @@ def interpolate_newick(args):
         date_interpolation_rng = np.random.default_rng(seed=100)
         tree_dating.impute_missing_dates(tre, use_birth_model=True, rng=date_interpolation_rng)
     else:
-        tree_dating.impute_missing_dates(tre, l=0.25)
+        tree_dating.impute_missing_dates(tre, use_fitted_alpha=True)
 
     tree_dating.compute_branch_lengths(tre)
 
