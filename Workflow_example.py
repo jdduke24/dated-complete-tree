@@ -3,9 +3,9 @@
 
 # # Dated trees workflow example
 # 
-# In this notebook we will walk through the sequence of steps that generate the dated complete trees. We will illustrate the steps on a small example tree, using a subset of species in the order of electric rays (Torpediniformes).
+# In this notebook we will walk through the sequence of steps for generating dated trees, using a small example tree of 43 species. The tree contains a subset of the order of electric rays (Torpediniformes).
 # 
-# This small tree is available in the examples folder as `examples/Torpediniformes.tre`, and the associated subsets of the Open Tree Taxonomy and Open Tree annotations are also included in that folder. The tree is extracted from the Open Tree of Life 16.1, but no data downloads outside of this repository are required to follow this notebook.
+# The tree is available in the examples folder as `examples/Torpediniformes.tre`, and the associated subsets of the Open Tree Taxonomy and Open Tree annotations are also included in that folder. The tree is extracted from the Open Tree of Life 16.1, but no data downloads outside of this repository are required to follow this notebook.
 # 
 # (At the bottom of the notebook are the steps used to extract the example tree from the full Open Tree of Life, if you would like to see or adapt this code.)
 # 
@@ -17,7 +17,7 @@
 # 
 # First, let's check we have all the packages in scope.
 
-# In[29]:
+# In[1]:
 
 
 import numpy as np
@@ -35,22 +35,24 @@ rng = np.random.default_rng(seed=1)
 # 
 # Now let's load in the metadata we need, then load the tree and annotate it with the metadata.
 
-# In[30]:
+# In[2]:
 
 
+# load metadata
 phylogeny_nodes, taxa = tree_loading.load_metadata(annotations='examples/Torpediniformes_annotations.json',
                                                           taxonomy='examples/Torpediniformes_taxonomy.tsv')
 
+# load Newick tree file into an ete4 object
 tree = tree_loading.build_and_annotate_tree(phylogeny_nodes, taxa, tree_filename='examples/Torpediniformes.tre')
 
-# more metadata labelling
+# apply additional taxonomic labels
 tree_labelling.add_ancestral_ranks(tree)
 _ = tree_labelling.add_descendant_ranks(tree)
 
 
 # Let's plot the tree. (If the plotting fails for some reason, you can see tree images in the folder `examples/images`, or look at the pdf version of this notebook.)
 
-# In[31]:
+# In[3]:
 
 
 tree_plotting.plot_undated_tree(tree, inline=True)
@@ -68,11 +70,11 @@ tree_plotting.plot_undated_tree(tree, inline=True)
 # 
 # Another case is the genus _Narcine_. In the phylogenetic backbone (round nodes), the genus is paraphyletic. This precludes the synthesis algorithm from naming a single node that represents the genus. Species added from the taxonomy (square nodes, e.g. _N. prodorsalis_) have therefore been connected to the common ancestor of the _Narcine_ groups in the backbone, forming a polytomy at that node. To resolve these cases, we detach the species-from-taxonomy (square nodes) and insert them into a randomly selected branch across all _Narcine_ groups in the backbone.
 # 
-# The second stage is to collect up all remaining groups (groups of higher taxonomic rank, and species that have no representation in the backbone) that have been added from the taxonomy to form a polytomy (e.g. the _Benthobatis_ genus). For each of these, a relevant section of backbone is found into which the group can be inserted while respecting the taxonomic hierarchy with and no phylogeny-supported congeneric groups interrupted.
+# The second stage is to collect up all remaining groups (groups of higher taxonomic rank, and species that have no representation in the backbone) that have been added from the taxonomy to form a polytomy (e.g. the _Benthobatis_ genus). For each of these, a relevant section of backbone is randomly selected into which the group can be inserted while respecting the taxonomic hierarchy and with no phylogeny-supported monophyletic groups interrupted.
 # 
 # Let's illustrate these two stages. First, we run some 'labelling' steps that collect up the various polytomies and backbones, but don't yet change the tree.
 
-# In[32]:
+# In[4]:
 
 
 genus_dict = {}       # nodes below genus nodes
@@ -85,7 +87,7 @@ tree_labelling.populate_tofix_dict(tree, tofix_dict, nmp_genus_dict)
 
 # We will first resolve polytomies within monophyletic genera.
 
-# In[33]:
+# In[5]:
 
 
 tree_topology.fix_polyphyly(genus_dict, rng)
@@ -93,7 +95,7 @@ tree_topology.fix_polyphyly(genus_dict, rng)
 
 # Let's see how the tree looks after this first step. The bold species are the species moved, and the red-coloured nodes are new nodes inserted to resolve the polytomies.
 
-# In[34]:
+# In[6]:
 
 
 to_highlight = [node.name for key in genus_dict for node in genus_dict[key][0]]
@@ -103,7 +105,7 @@ tree_plotting.plot_undated_tree(tree, inline=True, to_highlight=to_highlight)
 
 # Next, the non-monophyletic genera.
 
-# In[35]:
+# In[7]:
 
 
 tree_topology.fix_polyphyly(nmp_genus_dict, rng)
@@ -111,7 +113,7 @@ tree_topology.fix_polyphyly(nmp_genus_dict, rng)
 
 # Let's plot the tree. The previously-inserted nodes are now yellowish, and the nodes inserted in this step are red.
 
-# In[36]:
+# In[8]:
 
 
 to_highlight = [node.name for key in nmp_genus_dict for node in nmp_genus_dict[key][0]]
@@ -120,7 +122,7 @@ tree_plotting.plot_undated_tree(tree, inline=True, to_highlight=to_highlight)
 
 # And now, we resolve the polytomies where groups of higher rank or single species have been added to the backbone.
 
-# In[37]:
+# In[9]:
 
 
 tree_labelling.populate_tofix_bkb(tree, tofix_dict, [])
@@ -131,7 +133,7 @@ tree_topology.fix_polyphyly(fix_dict, rng, expand_parent_backbones=True)
 
 # The tree now looks like this. The _Benthobatis_ genus was previously attached to the crown Torpediniformes order node. This could have been placed anywhere in the backbone that was not within either an existing genus or a group of species of a single genus (that is, the groups we resolved in the first stage of this process). The taxonomy-originated groups in the Narkidae family (e.g. _Narke_) could be placed only within the family.
 
-# In[38]:
+# In[10]:
 
 
 to_highlight = [node.name for key in fix_dict for node in fix_dict[key][0]]
@@ -142,7 +144,7 @@ tree_plotting.plot_undated_tree(tree, inline=True, to_highlight=to_highlight)
 # 
 # At this point, the remaining polytomies are within groups that came only from taxonomy. These are resolved by choosing a topology at random.
 
-# In[39]:
+# In[11]:
 
 
 to_highlight = [node.name for node in tree.traverse() if len(node.children) > 2]
@@ -156,18 +158,18 @@ tree_plotting.plot_undated_tree(tree, inline=True, to_highlight=to_highlight)
 # 
 # ## 4. Dating the tree
 # 
-# The first stage of dating the tree is to assign the available dates to nodes in our tree. The dates are extracted from the underlying Open Tree database of trees. The package `chronosynth` searches through the database for time-scaled trees and finds the correpsonding common ancestors in the Open Tree supertree. The dates we will use here are cached in the included file `date_cache/node_ages.json`. We will load them and assign them to the tree. Any node with multiple date sources will be assigned the median of the dates.
+# The first stage of dating the tree is to assign the available dates to nodes in our tree. The dates are extracted from the underlying Open Tree database of trees. The package `chronosynth` searches through the database for time-scaled trees and finds the correpsonding common ancestors in the Open Tree supertree. The dates we will use here are cached in the included file `date_cache/node_ages.json`. We will load them and assign them to the tree. Any node with multiple date sources will be assigned the median of the available dates.
 
-# In[40]:
+# In[12]:
 
 
 dates = tree_loading.load_dates()
 tree_dating.assign_dates(tree, dates)
 
 
-# Let's look at the dates - these are in Mya. Note that we must have a date on the root node for the interpolation algorithms to work. Leaf nodes without a date are assumed to have a date of 0.
+# Let's look at the dates - the units are million years ago (Mya). Note that we must have a date on the root node for the interpolation algorithms to work. Leaf nodes without a date are assumed to have a date of 0.
 
-# In[41]:
+# In[13]:
 
 
 tree_plotting.plot_dated_tree(tree, inline=True)
@@ -175,17 +177,17 @@ tree_plotting.plot_dated_tree(tree, inline=True)
 
 # Now we can interpolate a date on each of the undated internal nodes to produce a fully dated tree. We will use here the EQS-LS algorithm.
 
-# In[42]:
+# In[14]:
 
 
 tree_copy = tree.copy()
-tree_dating.impute_missing_dates(tree, l=0.25)
+tree_dating.impute_missing_dates(tree, use_fitted_alpha=True)
 tree_dating.compute_branch_lengths(tree)
 
 
 # And now we have our tree! We can draw a chronogram, with branches drawn in proportion to time.
 
-# In[43]:
+# In[15]:
 
 
 tree_plotting.plot_dated_tree(tree, inline=True, true_branch_lengths=True)
@@ -193,7 +195,7 @@ tree_plotting.plot_dated_tree(tree, inline=True, true_branch_lengths=True)
 
 # To illustrate a different interpolation algorithm, we will now remove the interpolated dates, and instead interpolate using a birth-model algorithm.
 
-# In[44]:
+# In[16]:
 
 
 tree = tree_copy.copy()
@@ -203,7 +205,7 @@ tree_dating.compute_branch_lengths(tree)
 
 # This gives slightly different results, particulary noticeable for example in the _Heteronarce_ genus.
 
-# In[45]:
+# In[17]:
 
 
 tree_plotting.plot_dated_tree(tree, inline=True, true_branch_lengths=True)
@@ -211,7 +213,7 @@ tree_plotting.plot_dated_tree(tree, inline=True, true_branch_lengths=True)
 
 # And finally, we can write our resolved, time-scaled tree to a Newick file.
 
-# In[46]:
+# In[18]:
 
 
 tree_dating.write_tree_with_branch_lengths(tree, "examples/my_dated_tree.tre")
@@ -246,7 +248,7 @@ tree = tree_loading.build_and_annotate_tree(phylogeny_nodes,
                                             tree_filename="opentree16.1_tree/labelled_supertree/labelled_supertree_ottnames.tre")
 
 # prune tree to extant species
-tree_pruning.remove_based_on_props(tree, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid"])
+tree_pruning.remove_based_on_props(tree, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid", "environmental"])
 tree_pruning.strip_birds(tree)
 tree_pruning.strip_turtles(tree)
 tree_pruning.remove_subspecies(tree, rng)
