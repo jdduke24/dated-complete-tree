@@ -54,7 +54,7 @@ phylogeny_nodes, taxa = tree_loading.load_metadata()
 # Create ete4 tree structure for entire Open Tree of Life, with my annotations
 whole_tre_unmodified = tree_loading.build_and_annotate_tree(phylogeny_nodes, taxa)
 
-tree_pruning.remove_based_on_props(whole_tre_unmodified, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid"])
+tree_pruning.remove_based_on_props(whole_tre_unmodified, ["extinct", "uncultured", "unidentified", "intergeneric", "hybrid", "environmental"])
 
 tree_pruning.strip_birds(whole_tre_unmodified)
 tree_pruning.strip_turtles(whole_tre_unmodified)
@@ -125,7 +125,7 @@ tree_dating.dq_date_removal(whole_tre)
 
 # Date imputation
 dating_rng = np.random.default_rng(seed=100)
-tree_dating.impute_missing_dates(whole_tre, l=0.25, rng=dating_rng)
+tree_dating.impute_missing_dates(whole_tre, use_fitted_alpha=True)
 
 tree_dating.compute_branch_lengths(whole_tre)
 tree_metrics.compute_pd(whole_tre)
