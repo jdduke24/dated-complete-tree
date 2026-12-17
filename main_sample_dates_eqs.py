@@ -48,7 +48,8 @@ sys.setrecursionlimit(10000)
 phylogeny_nodes, taxa = tree_loading.load_metadata()
 
 # Create ete4 tree structure for entire Open Tree of Life, with my annotations
-whole_tre = tree_loading.build_and_annotate_tree(phylogeny_nodes, taxa, tree_filename="output/dated_tree_topo_sample_407.tre", has_branch_lengths=True)
+# median tree is tree number 243
+whole_tre = tree_loading.build_and_annotate_tree(phylogeny_nodes, taxa, tree_filename="output/dated_tree_both_median.tre", has_branch_lengths=True)
 
 tree_metrics.compute_pd(whole_tre)
 
@@ -92,7 +93,7 @@ for itr in range(num_itrs):
 
     # Date imputation
     tree_dating.date_labelling(whole_tre)
-    tree_dating.impute_missing_dates(whole_tre, l=0.25)
+    tree_dating.impute_missing_dates(whole_tre, use_fitted_alpha=True)
 
     tree_dating.compute_branch_lengths(whole_tre)
 
